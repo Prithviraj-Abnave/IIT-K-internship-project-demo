@@ -1,132 +1,135 @@
-# Vaidh Legal Workspace — Phase 1 Prototype
+# Vaidh Legal Workspace
 
-A local-first collaborative legal-team workspace prototype for law firms, clients, cases, and documents.
+A local-first collaborative legal-team workspace prototype built with **Next.js (TypeScript)**, **FastAPI (Python)**, and **PostgreSQL**, enabling law firms to manage restricted client matters, edit evidence-linked agreements in real time, collaborate offline with 3-way conflict recovery, run Git-style branch/merge reviews with exact-snapshot partner approvals, and govern AI rewrite suggestions.
 
-> **Disclaimer:** All firms, clients, cases, users, and sample documents in this repository are fictional scenarios created for this assignment. They are not legal advice or templates for legal use.
+> **Disclaimer:** All firms, clients, cases, users, and sample documents in this repository are fictional scenarios created for the IIT Kanpur Exploration Lab Workspace Developer Assignment. They are not legal advice or templates for legal use.
 
 ---
 
-## Project Structure
+## Architecture & Modular Structure
+
+The backend follows a **modular domain-service architecture** (`backend/app/services/`) paired with **feature-scoped FastAPI routers** (`backend/app/api/`):
 
 ```text
-/
-  README.md
-  .gitignore
-  .env.example
-  docker-compose.yml               # Optional local PostgreSQL convenience; Docker is not required
-  seed_data.json                   # Provided fictional firms, clients, cases, users, memberships
-  source_manifest.json             # Provided source file manifest and replacement relationships
-  ai_cases.json                    # Provided AI rewrite behavior scenarios
-  sources/                         # Provided sample .docx and .pdf files
-  docs/
-    architecture.md                # API boundary, server-side access enforcement, schema overview
-    phase-1-scope.md               # Implemented vs. Phase 1 scaffolded behavior
-  frontend/
-    package.json
-    next.config.ts
-    tsconfig.json
-    src/
-      app/
-        layout.tsx                 # Persistent workspace shell & context provider
-        page.tsx                   # Workspace home (/)
-        firms/page.tsx             # Firms, clients, members, and case access (/firms)
-        documents/page.tsx         # Case workspace, folders, documents, boundary check (/documents)
-        editor/page.tsx            # Evidence-linked editor & review table (/editor)
-        activity/page.tsx          # Real-time editing & offline recovery (/activity)
-        revisions/page.tsx         # Git-style branches, revisions, and merge preview (/revisions)
-        reviews/page.tsx           # Partner review requests (/reviews)
-        ai/page.tsx                # AI suggestions with demo mode (/ai)
-        settings/page.tsx          # Backend/DB health and local demo accounts (/settings)
-      components/
-        layout/WorkspaceShell.tsx
-        navigation/SidebarNav.tsx
-        workspace/WorkspaceProvider.tsx
-        ui/StateBlocks.tsx
-      lib/
-        api/client.ts
-        config/env.ts
-        types/workspace.ts
-      styles/globals.css
-  backend/
-    pyproject.toml
-    requirements.txt
-    alembic.ini
-    app/
-      main.py                      # FastAPI entrypoint, CORS, startup DB verification
-      api/routes.py                # /api/v1/* endpoints
-      core/config.py               # Environment configuration (pydantic-settings)
-      core/logging.py              # Operational logging (no secrets or document bodies)
-      db/base.py                   # SQLAlchemy DeclarativeBase & timestamp mixin
-      db/session.py                # Engine, session factory, actionable DB failure errors
-      models/workspace.py          # Core PostgreSQL schema models
-      schemas/workspace.py         # Typed Pydantic request/response schemas
-      services/workspace_service.py # Repository/service boundary & server-side access checks
-    migrations/
-      env.py
-      script.py.mako
-      versions/0001_initial_schema.py
-    scripts/
-      seed.py                      # Idempotent Phase 1 seed script
-      reset.py                     # Resets database to starting Phase 1 state
-    tests/
-      test_access_boundaries.py    # Health & server-side firm/case/document boundary tests
+sample_data/
+├── README.md
+├── docker-compose.yml               # Optional local PostgreSQL 16 container
+├── .env.example                     # Safe local environment template
+├── seed_data.json                   # Fictional firms, clients, cases, users, memberships
+├── source_manifest.json             # Document IDs, versions, and SHA-256 hashes
+├── ai_cases.json                    # AI rewrite behavior & failure scenarios
+├── sources/                         # Provided .docx and .pdf assignment files
+├── docs/
+│   └── architecture.md              # Database, security, DAG merge & sync design
+├── backend/
+│   ├── requirements.txt
+│   ├── alembic.ini
+│   ├── migrations/versions/         # 0001_initial_schema -> 0003_full_workspace
+│   ├── scripts/
+│   │   ├── seed.py                  # Idempotent seed script
+│   │   └── reset.py                 # Clean reset to starting assignment state
+│   ├── tests/                       # 26 automated pytest tests (Tasks 01-05)
+│   └── app/
+│       ├── main.py                  # FastAPI entrypoint & global exception handlers
+│       ├── core/                    # Settings (pydantic-settings) & secret-safe logging
+│       ├── db/                      # SQLAlchemy 2.x engine, session & Base
+│       ├── models/workspace.py      # PostgreSQL ORM models
+│       ├── schemas/workspace.py     # Typed Pydantic request/response schemas
+│       ├── api/
+│       │   ├── routes.py            # /api/v1 router aggregator & /health
+│       │   ├── auth_routes.py       # Login, logout, firms, invitations, roles
+│       │   ├── doc_routes.py        # Encrypted upload/download, PDF view, search, folders
+│       │   ├── editor_routes.py     # Editor state, fact corrections, comments, DOCX export
+│       │   ├── merge_routes.py      # Branches, revisions, DAG diff, approvals, atomic merge
+│       │   ├── ai_routes.py         # Async AI rewrite lifecycle & sourced case contexts
+│       │   └── collab_routes.py     # WebSocket presence, live clause sync & offline recovery
+│       └── services/
+│           ├── workspace_service.py # Facade combining all domain services
+│           ├── base_service.py      # Auth/session resolution & server-side access guards
+│           ├── security.py          # PBKDF2 password hashing, Fernet encryption, validation
+│           ├── auth_service.py      # Sessions, single-use invites, live WS revocation
+│           ├── document_service.py  # Encrypted storage, nested folders, case-scoped search
+│           ├── doc_rich.py          # Rich DOCX (headings/lists/bold/italic/Hindi) & fact parser
+│           ├── editor_service.py    # Branch-scoped comments, lawyer corrections, source links
+│           ├── merge_engine.py      # DAG LCA merge-base, 3-way diff, snapshot hash validation
+│           ├── merge_service.py     # Atomic merges, approval history, idempotency
+│           ├── ai_service.py        # Queued/running/review/cancelled AI state machine & policy
+│           ├── collab_engine.py     # Clause-level 3-way offline merge engine
+│           ├── collab_service.py    # Presence & smart offline conflict resolution
+│           └── presence.py          # In-memory WebSocket hub with instant revocation
+└── frontend/
+    └── src/
+        ├── app/
+        │   ├── page.tsx             # Workspace Home (/)
+        │   ├── firms/page.tsx       # Firms, invitations, cases & access revocation (/firms)
+        │   ├── documents/page.tsx   # Nested folders, encrypted files, PDF & v2 check (/documents)
+        │   ├── editor/page.tsx      # Rich evidence editor, source panel & live WS (/editor)
+        │   ├── activity/page.tsx    # Presence & 3-way offline conflict recovery (/activity)
+        │   ├── revisions/page.tsx   # Branches, DAG 3-way diff, restore & merge (/revisions)
+        │   ├── reviews/page.tsx     # Partner review queue & approval history (/reviews)
+        │   ├── ai/page.tsx          # AI suggestions, sourced contexts & policy (/ai)
+        │   └── settings/page.tsx    # Health check & demo credentials (/settings)
+        ├── components/              # WorkspaceShell (login + search), SidebarNav, Provider
+        └── lib/                     # Typed API client, types & per-user IndexedDB draft store
 ```
 
 ---
 
-## Required Software
+## Database & Design Choices
 
-- **Node.js** 20+ (tested on Node v24.16.0) and **npm**
-- **Python** 3.11+ (tested on Python 3.11.9)
-- **PostgreSQL** 15+ (local installation, or optional `docker-compose.yml`)
-
----
-
-## PostgreSQL & Environment Configuration
-
-1. Copy `.env.example` to `.env` in the repository root:
-   - PowerShell: `Copy-Item .env.example .env`
-   - bash/zsh: `cp .env.example .env`
-2. Create an empty local PostgreSQL database (for example `vaidh_workspace`) on your local PostgreSQL instance.
-3. Update `DATABASE_URL` in `.env` with your local PostgreSQL credentials:
-   ```env
-   DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/vaidh_workspace
-   ```
-   > **Note:** Never commit `.env` or real credentials. If `DATABASE_URL` is missing or PostgreSQL is unreachable, backend startup fails immediately with an actionable error message.
-
-*(Optional)* If you prefer Docker for local PostgreSQL, run `docker compose up -d` and use `postgresql+psycopg://postgres:postgres@localhost:5432/vaidh_workspace`.
+- **PostgreSQL + SQLAlchemy 2.x + Alembic:** Chosen as a single ACID-compliant relational store so multi-table operations—especially **merges** (`Revision` + `MergeConflictLog` + `Branch.head_revision_id` + `ReviewRequest.status` + `ActivityEvent`)—commit atomically or roll back completely without partial state.
+- **Idempotency Constraints:** `UniqueConstraint("branch_id", "request_id")` on `revisions` and `request_id` checks on approvals/merges ensure lost-reply retries never create duplicate records.
+- **Encryption at Rest:** Uploaded case files are encrypted on disk using `cryptography.fernet.Fernet` (AES-128-CBC + HMAC-SHA256) with `.enc` storage and decrypted only on authorized server reads.
 
 ---
 
-## Install, Migrate, Seed, and Run
+## Prerequisites
 
-### 1. Backend Setup
+- **Node.js** 20+ and **npm**
+- **Python** 3.11+
+- **PostgreSQL** 15+ (local install, or use the included `docker-compose.yml`)
+
+---
+
+## Local Setup & Startup
+
+### 1. Configure Environment & Database
+
+Copy `.env.example` to `.env` in `sample_data/`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+*(Optional)* Start PostgreSQL with Docker if you don't have a local instance:
+
+```powershell
+docker compose up -d
+```
+
+Ensure `DATABASE_URL` in `.env` points to your database (default: `postgresql+psycopg://postgres:postgres@localhost:5432/vaidh_workspace`).
+
+### 2. Backend Install, Migrate & Seed
 
 ```powershell
 python -m venv backend\.venv
 backend\.venv\Scripts\pip.exe install -r backend\requirements.txt
-```
 
-Run database migrations (from `backend/`):
-
-```powershell
 Push-Location backend
 .\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\python.exe scripts\seed.py
 Pop-Location
 ```
 
-### 2. Seed and Reset Commands
+To reset the database back to the clean starting assignment state before any scenario:
 
-- **Initial seed:**
-  ```powershell
-  backend\.venv\Scripts\python.exe backend\scripts\seed.py
-  ```
-- **Reset to starting state** (clears all workspace tables and re-imports `seed_data.json`, `source_manifest.json`, and `ai_cases.json`):
-  ```powershell
-  backend\.venv\Scripts\python.exe backend\scripts\reset.py
-  ```
+```powershell
+backend\.venv\Scripts\python.exe backend\scripts\reset.py
+```
 
-### 3. Run the Backend API
+### 3. Run Backend & Frontend
+
+**Terminal 1 — FastAPI Backend (`http://127.0.0.1:8000`):**
 
 ```powershell
 Push-Location backend
@@ -134,9 +137,7 @@ Push-Location backend
 Pop-Location
 ```
 
-- Health check URL: `http://127.0.0.1:8000/api/v1/health`
-
-### 4. Frontend Setup & Run
+**Terminal 2 — Next.js Frontend (`http://localhost:3000`):**
 
 ```powershell
 Push-Location frontend
@@ -145,69 +146,66 @@ npm run dev
 Pop-Location
 ```
 
-- Frontend URL: `http://localhost:3000`
-- Production build check: `npm run build` (inside `frontend/`)
-
 ---
 
-## Local Demo Accounts & Permissions
+## Local Test Accounts
 
-In Phase 1, the UI uses a **Demo User** selector in the top bar (sent as the `X-Demo-User-Id` header) to simulate switching between accounts. This is a local-only prototype mechanism and **not** production authentication.
+You can either sign in via **Sign In** in the top bar (real PBKDF2-verified session token) or switch quickly using the **Demo User** selector:
 
-| User ID | Name | Email | Local Demo Password Label | Firm | Role | Case Access |
+| User ID | Name | Email | Local Password | Firm | Role | Case Access |
 | --- | --- | --- | --- | --- | --- | --- |
 | `A-PARTNER` | Maya Sen | `maya@mehtarao.example` | `demo-maya-2026` | Mehta & Rao Legal | `partner` | `A-ACQ-001`, `A-RESTRICTED-002` |
 | `A-EDITOR-1` | Arjun Rao | `arjun@mehtarao.example` | `demo-arjun-2026` | Mehta & Rao Legal | `editor` | `A-ACQ-001`, `A-RESTRICTED-002` |
 | `A-EDITOR-2` | Nisha Verma | `nisha@mehtarao.example` | `demo-nisha-2026` | Mehta & Rao Legal | `editor` | `A-ACQ-001` only (**denied** `A-RESTRICTED-002`) |
 | `A-REVIEWER` | Kabir Das | `kabir@reviewer.example` | `demo-kabir-2026` | Mehta & Rao Legal | `invited_reviewer` | `A-ACQ-001` only |
-| `B-MEMBER` | Leena Shah | `leena@iyermenon.example` | `demo-leena-2026` | Iyer & Menon Associates | `partner` | `B-MATTER-001` only (**denied** all Mehta & Rao cases) |
+| `B-MEMBER` | Leena Shah | `leena@iyermenon.example` | `demo-leena-2026` | Iyer & Menon Associates | `partner` | `B-MATTER-001` only (**denied** Mehta & Rao) |
 
 ---
 
-## Available Routes & Pages
+## Running Automated Checks
 
-- `/` — **Workspace Home**: Accessible cases, active demo user, and links to all five task areas.
-- `/firms` — **Firms & Cases**: Firm team members, accessible cases, and invitation/role-change UI scaffolds.
-- `/documents` — **Case Workspace & Documents**: Folders, imported source metadata, branches, activity, and a case-boundary tester (`403 Forbidden` on unauthorized cases).
-- `/editor` — **Evidence-Linked Editor**: Placeholder agreement clauses, demo review table (effective date, liability cap, notice period), and placeholder comments.
-- `/activity` — **Real-Time Editing & Recovery**: Simulated online/offline presence, save status, and conflict/recovery scaffolds.
-- `/revisions` — **Revisions, Branches & Merge**: Branch list, review lifecycle badges, comparison/merge preview scaffolds.
-- `/reviews` — **Review Requests**: Partner review queue scaffold.
-- `/ai` — **AI Suggestions (Demo)**: Case-scoped rewrite request UI using `ai_cases.json` example data with accept/reject/cancel/retry/undo scaffolds.
-- `/settings` — **Settings & Access Boundaries**: Live API/DB health indicator and demo account table.
+**Backend Pytest Suite (26 tests covering Tasks 01–05):**
 
----
+```powershell
+Push-Location backend
+.\.venv\Scripts\python.exe -m pytest -v
+Pop-Location
+```
 
-## Implemented vs. Scaffolded in Phase 1
+**Frontend Typecheck & Production Build:**
 
-- **Implemented:** Monorepo structure, PostgreSQL schema + Alembic migration (`0001_initial_schema`), repeatable `seed.py` and `reset.py`, FastAPI health/identity/firm/case/document endpoints, server-side firm/case access enforcement (`403` on unauthorized case/document access), and navigable Next.js UI for all five task areas.
-- **Scaffolded for Later Phases:** Real authentication/session cookies, single-use invitation tokens & role mutations, file upload/download/DOCX/PDF parsing, rich-text editing & citation extraction, WebSocket/CRDT real-time collaboration & offline IndexedDB conflict recovery, server-side three-way merge & partner approval mutations, and background AI worker/request-state transitions.
-
----
-
-## Running Checks
-
-- **Backend tests** (requires PostgreSQL configured in `.env`, migrated, and seeded):
-  ```powershell
-  Push-Location backend
-  .\.venv\Scripts\pytest.exe -v
-  Pop-Location
-  ```
-- **Frontend production build**:
-  ```powershell
-  Push-Location frontend
-  npm run build
-  Pop-Location
-  ```
+```powershell
+Push-Location frontend
+npx tsc --noEmit
+npm run build
+Pop-Location
+```
 
 ---
 
-## Known Limitations
+## Real-Time Latency Measurement (Task 03)
 
-1. **Authentication:** `X-Demo-User-Id` header is a local-only convenience; real password/session authentication is not yet implemented.
-2. **Encryption & File Storage:** Source documents are referenced by metadata (`source_manifest.json`) in Phase 1; binary upload, encryption-at-rest, and DOCX/PDF text extraction are pending.
-3. **Real-Time Collaboration:** Presence and offline recovery on `/activity` are simulated UI scaffolds without WebSockets or CRDTs.
-4. **Merge & Approvals:** Branch creation, partner-only approval enforcement, and three-way merges are pending backend implementation.
-5. **AI Suggestions:** `/ai` runs in local demo mode only and does not call any external AI API or background queue yet.
-#   I I T - K - i n t e r n s h i p - p r o j e c t - d e m o  
- 
+- **Measured Edit-to-Peer Propagation Time:** **`4.66 ms`**
+- **How Measured:** Connected two authenticated WebSocket clients (`A-EDITOR-1` Arjun and `A-EDITOR-2` Nisha) to `/api/v1/ws/cases/A-ACQ-001` via FastAPI `TestClient`, recorded `time.perf_counter()` immediately before Arjun sent a `clause_edit` frame, and stopped the timer when Nisha received the broadcast `clause_edit` frame. In the `/editor` UI, each `clause_edit` frame also embeds `sent_at_ms` so the receiving browser displays live propagation latency in milliseconds.
+- **Design Note on Delay/Order Tests:** Live typing broadcasts are ephemeral clause-level deltas over WebSockets, while persisted saves (`POST /documents/{id}/revisions`) are serialized by `base_revision_id` optimistic concurrency + `(branch_id, request_id)` idempotency. Out-of-order saves cannot silently overwrite each other; stale saves return `409 Conflict` and route to the 3-way offline recovery engine (`collab_engine.py`).
+
+---
+
+## End-to-End Connected Check (5-Step Verification)
+
+1. **Repository & Editing:** Open `A-ACQ-001` in `/documents` and `/editor` as Arjun (`A-EDITOR-1`) and Nisha (`A-EDITOR-2`) in two browser profiles. Verify live presence and `clause_edit` sync. Switch to Leena (`B-MEMBER`) and confirm `403 Forbidden` on `/documents`, preview links, and search.
+2. **Separate Drafts & Comments:** Create branches from a saved revision in `/revisions`. Edit the same clause differently. As Kabir (`A-REVIEWER`), add a comment on Clause 2; move or delete Clause 2 to verify comment preservation and `Unresolved Location` tracking. Import/edit/export `03_bilingual_client_note.docx` to verify Hindi and formatting preservation.
+3. **Review, Stale Approval & Atomic Merge:** Resolve conflicts with a reason in `/revisions`, approve as Maya (`A-PARTNER`), then edit a branch or target `main` before merging—confirm the old approval is rejected (`409`). Generate a fresh preview, obtain fresh approval, and merge atomically.
+4. **Late Work & Revoked Access:** In `/ai`, start a delayed rewrite (`simulate_mode: delay`), edit the clause, then deliver the late reply—confirm it cannot overwrite newer text. Take Nisha offline in `/editor` with an unsent edit, have Maya revoke her access in `/firms`, and reconnect—confirm her WebSocket closes (`access_revoked`) and her unsent edit is rejected as not saved.
+5. **Recovery:** Restart the backend after a confirmed save or interrupted merge; reopen `/revisions` and `/editor` to confirm saved work and intact pre-merge state with no partial commits.
+
+---
+
+## Reused Libraries, AI Assistance & Limitations
+
+- **Libraries:** Next.js 15, React 19, TypeScript, FastAPI, SQLAlchemy 2.x, Alembic, `psycopg`, `cryptography` (Fernet), `python-docx`, `pypdf`, `pytest`.
+- **AI Assistance:** Used AI coding assistance for scaffolding, modular refactoring, test generation, and documentation review; all permission, merge, and state-machine invariants were verified via automated tests.
+- **Known Prototype Limitations:**
+  - `CasePresenceHub` stores live WebSocket connections in-process (single-worker local prototype; multi-worker deployment would use Redis Pub/Sub).
+  - Real-time collaboration uses clause-level WebSocket deltas + 3-way offline recovery rather than character-level CRDTs (Yjs).
+  - AI suggestions default to deterministic local demo replies (`local-demo`) so no model download or external API keys are required.

@@ -1,0 +1,17 @@
+# Optional local PostgreSQL convenience container.
+# Do NOT require Docker if you already have a local PostgreSQL installation.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vaidh-workspace-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-vaidh_workspace}
+    ports:
+      - "5432:5432"
+    volumes:
+      - vaidh_pgdata:/var/lib/postgresql/data
+
+volumes:
+  vaidh_pgdata:
