@@ -1,4 +1,3 @@
-import io
 import json
 from pathlib import Path
 from typing import Any
@@ -122,24 +121,6 @@ def build_clauses_from_file(file_path: Path, source_label: str) -> list[dict[str
             }
         )
     return clauses[:25]
-
-
-def export_clauses_to_docx(title: str, clauses: list[dict[str, Any]]) -> bytes:
-    """Generate a DOCX binary stream from structured clauses."""
-    doc = DocxDocument()
-    doc.add_heading(title, level=1)
-    for clause in clauses:
-        heading = str(clause.get("heading") or "Clause")
-        text = str(clause.get("text") or "")
-        source_ref = clause.get("source_ref")
-        doc.add_heading(heading, level=2)
-        doc.add_paragraph(text)
-        if source_ref:
-            p = doc.add_paragraph(f"Source reference: {source_ref}")
-            p.italic = True
-    buf = io.BytesIO()
-    doc.save(buf)
-    return buf.getvalue()
 
 
 def parse_content_json(raw: str | None) -> list[dict[str, Any]]:

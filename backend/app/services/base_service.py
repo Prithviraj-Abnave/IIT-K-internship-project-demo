@@ -22,7 +22,6 @@ from app.models.workspace import (
 )
 from app.schemas.workspace import (
     ClauseItem,
-    CurrentIdentityOut,
     DemoUserOut,
     DocumentOut,
     DocumentVersionOut,
@@ -124,12 +123,6 @@ class BaseWorkspaceService:
             firm_role=membership.role,
             demo_password_label=user.demo_password_label,
         )
-
-    # Backward-compatible alias
-    def resolve_demo_user(
-        self, user_id: Optional[str], authorization: Optional[str] = None
-    ) -> DemoUserOut:
-        return self.resolve_user(user_id=user_id, authorization=authorization)
 
     def _require_firm_partner(
         self, user_id: Optional[str], firm_id: str, authorization: Optional[str] = None
