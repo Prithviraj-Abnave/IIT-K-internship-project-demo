@@ -282,7 +282,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             style={{
               position: "fixed",
               inset: 0,
-              background: "rgba(15, 23, 21, 0.35)",
+              background: "var(--backdrop)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",

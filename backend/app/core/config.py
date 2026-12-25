@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     database_url: str = ""
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
     app_env: str = "development"
     log_level: str = "INFO"
     demo_auth_enabled: bool = True

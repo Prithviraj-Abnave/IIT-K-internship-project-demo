@@ -32,9 +32,9 @@
    ```powershell
    Copy-Item .env.example .env
    ```
-   *(Optional)* Start PostgreSQL in Docker if you don't have a local instance:
+   *(Optional)* Start PostgreSQL in Docker if you don't have a local instance (or run `docker compose up -d --build` for the full containerized stack):
    ```powershell
-   docker compose up -d
+   docker compose up -d postgres
    ```
 
 2. **Install Backend Dependencies, Migrate & Seed Database**
@@ -112,6 +112,7 @@ Sign in using **Sign In** in the top bar (PBKDF2-verified session token) or swit
 | **03. Real-Time & Recovery** | Live WebSocket `clause_edit` sync + debounced autosave in `/editor`, idempotent `(branch_id, request_id)` saves, per-user IndexedDB offline drafts, non-destructive 3-way offline recovery (`smart_merge`), and explicit rejection (not queued) when access is revoked. |
 | **04. Git-Style Merge Engine** | Revision DAG Lowest Common Ancestor (LCA) for repeated merges, move/delete/comment-aware 3-way diff, exact combined-snapshot partner approval locking (`source + target + merged_content_hash`) preserving approval history, revision restore, and atomic single-transaction merges with `MergeConflictLog`. |
 | **05. AI Suggestions & Context** | Full async state machine (`queued`, `running`, `waiting_for_review`, `completed`, `failed`, `cancelled`), attempt-isolated delayed delivery, sourced `CaseContext` CRUD, AI service allowlist (`local-demo`), feedback, and editor-embedded `"Rewrite with AI"`. |
+| **Workspace UI & Settings** | Collapsible sidebar workspace shell, **Light / Dark / System** appearance selector in `/settings` (with `localStorage` persistence, cross-tab sync, and zero-flash startup), and live Backend & PostgreSQL health status. |
 
 ---
 
@@ -158,7 +159,7 @@ A declarative [Jenkinsfile](Jenkinsfile) is included at the repository root. Poi
 ```text
 ├── README.md
 ├── Jenkinsfile                      # Declarative CI/CD pipeline (pytest + build + Selenium)
-├── docker-compose.yml               # Optional local PostgreSQL 16 container
+├── docker-compose.yml               # Full-stack / PostgreSQL 16 Docker Compose setup
 ├── .env.example                     # Safe local environment template
 ├── seed_data.json                   # Fictional firms, clients, cases, users, memberships
 ├── source_manifest.json             # Document IDs, versions, and SHA-256 hashes
@@ -166,7 +167,8 @@ A declarative [Jenkinsfile](Jenkinsfile) is included at the repository root. Poi
 ├── sources/                         # Provided .docx and .pdf assignment files
 ├── docs/
 │   ├── architecture.md              # Modular backend, security, DAG merge & sync design
-│   └── test-report.md               # Bug fixes, pytest & Selenium E2E test report
+│   ├── test-report.md               # Bug fixes, pytest & Selenium E2E test report
+│   └── walkthrough-script.md        # Formal demo walkthrough & screen-cue script
 ├── backend/
 │   ├── requirements.txt
 │   ├── alembic.ini

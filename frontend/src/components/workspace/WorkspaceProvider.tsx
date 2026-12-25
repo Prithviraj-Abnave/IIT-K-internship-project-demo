@@ -7,6 +7,29 @@ import type { CaseSummary, CurrentIdentity, DemoUser } from "@/lib/types/workspa
 
 const AUTH_TOKEN_KEY = "vaidh_auth_token";
 const DEMO_USER_KEY = "vaidh_demo_user_id";
+const THEME_STORAGE_KEY = "vaidh_theme";
+
+export type ThemePreference = "light" | "dark" | "system";
+export type ResolvedTheme = "light" | "dark";
+
+function isThemePreference(value: string | null): value is ThemePreference {
+  return value === "light" || value === "dark" || value === "system";
+}
+
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === "undefined") return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function resolveTheme(preference: ThemePreference): ResolvedTheme {
+  return preference === "system" ? getSystemTheme() : preference;
+}
+
+function applyThemeToDocument(resolved: ResolvedTheme) {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.style.colorScheme = resolved;
+}
 
 interface WorkspaceContextValue {
   demoUsers: DemoUser[];
@@ -22,6 +45,9 @@ interface WorkspaceContextValue {
   loading: boolean;
   error: string | null;
   refresh: () => void;
+  themePreference: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+  setThemePreference: (theme: ThemePreference) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -34,6 +60,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>("light");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
 
   const loadWorkspace = useCallback(async (userId: string) => {
     setLoading(true);
@@ -64,11 +92,57 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       typeof window !== "undefined" && Boolean(window.localStorage.getItem(AUTH_TOKEN_KEY));
     const savedUser =
       typeof window !== "undefined" ? window.localStorage.getItem(DEMO_USER_KEY) : null;
+    const savedTheme =
+      typeof window !== "undefined" ? window.localStorage.getItem(THEME_STORAGE_KEY) : null;
+    const initialTheme: ThemePreference = isThemePreference(savedTheme) ? savedTheme : "light";
+    const resolved = resolveTheme(initialTheme);
+    setThemePreferenceState(initialTheme);
+    setResolvedTheme(resolved);
+    applyThemeToDocument(resolved);
+
     const initialUser = savedUser || DEFAULT_DEMO_USER_ID;
     setIsAuthenticated(hasToken);
     setSelectedUserIdState(initialUser);
     void loadWorkspace(initialUser);
   }, [loadWorkspace]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemChange = () => {
+      if (themePreference === "system") {
+        const next = getSystemTheme();
+        setResolvedTheme(next);
+        applyThemeToDocument(next);
+      }
+    };
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== THEME_STORAGE_KEY) return;
+      const nextPref: ThemePreference = isThemePreference(event.newValue)
+        ? event.newValue
+        : "light";
+      const nextResolved = resolveTheme(nextPref);
+      setThemePreferenceState(nextPref);
+      setResolvedTheme(nextResolved);
+      applyThemeToDocument(nextResolved);
+    };
+    media.addEventListener("change", handleSystemChange);
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      media.removeEventListener("change", handleSystemChange);
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [themePreference]);
+
+  const setThemePreference = useCallback((next: ThemePreference) => {
+    const nextResolved = resolveTheme(next);
+    setThemePreferenceState(next);
+    setResolvedTheme(nextResolved);
+    applyThemeToDocument(nextResolved);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    }
+  }, []);
 
   const setSelectedUserId = useCallback(
     (id: string) => {
@@ -129,6 +203,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         loading,
         error,
         refresh: () => void loadWorkspace(selectedUserId),
+        themePreference,
+        resolvedTheme,
+        setThemePreference,
       }}
     >
       {children}
